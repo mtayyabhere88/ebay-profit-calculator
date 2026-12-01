@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>eBay Profit Calculator</title>
+  <style>
+    :root { --bg:#f4f7fb; --card:#fff; --ink:#172033; --muted:#64748b; --accent:#2563eb; --border:#e2e8f0; --green:#15803d; --red:#b91c1c; }
+    * { box-sizing:border-box }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:var(--bg); color:var(--ink); }
+    .wrap { max-width:900px; margin:36px auto; padding:18px; }
+    header { margin-bottom:24px }
+    h1 { margin:0 0 8px; font-size:clamp(26px,4vw,36px); letter-spacing:-.03em }
+    header p { margin:0; color:var(--muted) }
+    .layout { display:grid; grid-template-columns:1.1fr .9fr; gap:18px }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:18px; padding:22px; box-shadow:0 8px 24px rgba(15,23,42,.04) }
+    h2 { margin:0 0 18px; font-size:18px }
+    .fields { display:grid; grid-template-columns:1fr 1fr; gap:14px }
+    label { display:block; font-size:13px; color:var(--muted); margin-bottom:6px }
+    input,select { width:100%; padding:12px; border:1px solid var(--border); border-radius:10px; font:inherit; background:white; color:var(--ink); outline:none }
+    input:focus,select:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(37,99,235,.12) }
+    .full { grid-column:1/-1 }
+    .result { background:#eff6ff; border-radius:14px; padding:18px; margin-bottom:14px }
+    .result small { color:#475569; display:block }
+    .profit { font-size:34px; font-weight:750; color:var(--green); margin-top:3px; overflow-wrap:anywhere }
+    .stats { display:grid; grid-template-columns:1fr 1fr; gap:10px }
+    .stat { border:1px solid var(--border); border-radius:12px; padding:13px }
+    .stat span { display:block; font-size:12px; color:var(--muted) }
+    .stat strong { display:block; margin-top:4px; font-size:18px; overflow-wrap:anywhere }
+    .actions { display:flex; gap:10px; margin-top:16px }
+    button { border:0; border-radius:10px; padding:11px 15px; cursor:pointer; font:inherit; font-weight:600 }
+    .primary { background:var(--accent); color:white }
+    .secondary { background:#eef2f7; color:var(--ink) }
+    .note { margin-top:16px; font-size:12px; color:var(--muted); line-height:1.5 }
+    @media(max-width:680px) { .layout { grid-template-columns:1fr } .wrap { margin:12px auto } .fields { grid-template-columns:1fr 1fr } .card { padding:17px } }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>eBay Profit Calculator</h1>
+    <p>Estimate your order profit, fees, margin, and currency conversion.</p>
+  </header>
+  <main class="layout">
+    <section class="card">
+      <h2>Order details</h2>
+      <div class="fields">
+        <div><label for="sale">Selling price</label><input id="sale" type="number" min="0" step="0.01" value="49.99"></div>
+        <div><label for="currency">Order currency</label><select id="currency"><option>USD</option><option>AUD</option><option>GBP</option><option>EUR</option><option>CAD</option><option>PKR</option></select></div>
+        <div><label for="cost">Product cost</label><input id="cost" type="number" min="0" step="0.01" value="20"></div>
+        <div><label for="ship">Shipping cost</label><input id="ship" type="number" min="0" step="0.01" value="5"></div>
+        <div><label for="fee">eBay fee (%)</label><input id="fee" type="number" min="0" step="0.01" value="13.5"></div>
+        <div><label for="other">Other costs</label><input id="other" type="number" min="0" step="0.01" value="0"></div>
+        <div class="full"><label for="rate">Conversion rate (1 order currency = target currency)</label><input id="rate" type="number" min="0" step="0.000001" value="1"></div>
+        <div class="full"><label for="target">Profit display currency</label><select id="target"><option value="same">Same as order currency</option><option>PKR</option><option>AUD</option><option>USD</option><option>GBP</option><option>EUR</option><option>CAD</option></select></div>
+      </div>
+      <div class="actions"><button class="primary" id="reset">Reset example</button><button class="secondary" id="copy">Copy results</button></div>
+    </section>
+    <section class="card">
+      <h2>Your results</h2>
+      <div class="result"><small>Estimated net profit</small><div class="profit" id="profit">—</div><small id="profitNote"></small></div>
+      <div class="stats">
+        <div class="stat"><span>eBay fee</span><strong id="feeAmt">—</strong></div>
+        <div class="stat"><span>Total costs</span><strong id="totalCost">—</strong></div>
+        <div class="stat"><span>Profit margin</span><strong id="margin">—</strong></div>
+        <div class="stat"><span>ROI on product cost</span><strong id="roi">—</strong></div>
+        <div class="stat"><span>Break-even selling price*</span><strong id="breakEven">—</strong></div>
+        <div class="stat"><span>After-fee amount</span><strong id="afterFee">—</strong></div>
+      </div>
+      <p class="note">*Break-even estimate assumes the eBay fee percentage applies to the selling price only. Actual fees can vary by marketplace, category, taxes, and fee rules. This calculator is an estimate, not an official eBay fee calculator.</p>
+    </section>
+  </main>
+</div>
+<script>
+const ids = ["sale","currency","cost","ship","fee","other","rate","target"];
+const el = id => document.getElementById(id);
+function n(id){ return Number(el(id).value)||0; }
+function money(value,currency){
+  try { return new Intl.NumberFormat(undefined,{style:"currency",currency,maximumFractionDigits:2}).format(value); }
+  catch { return value.toFixed(2)+" "+currency; }
+}
+function calc(){
+  const sale=n("sale"), cost=n("cost"), ship=n("ship"), feePct=n("fee"), other=n("other");
+  const fee=sale*feePct/100, after=sale-fee, total=cost+ship+fee+other, profit=sale-total;
+  const margin=sale ? profit/sale*100 : 0, roi=cost ? profit/cost*100 : 0;
+  const breakEven=(cost+ship+other)/(1-feePct/100 || 1);
+  const orderCur=el("currency").value, target=el("target").value==="same"?orderCur:el("target").value, rate=n("rate");
+  const convert=x=>target===orderCur?x:x*rate;
+  el("profit").textContent=money(convert(profit),target);
+  el("profit").style.color=profit>=0?"var(--green)":"var(--red)";
+  el("profitNote").textContent=target===orderCur?"In order currency":"Converted using the rate you entered";
+  el("feeAmt").textContent=money(fee,orderCur);
+  el("totalCost").textContent=money(total,orderCur);
+  el("margin").textContent=margin.toFixed(2)+"%";
+  el("roi").textContent=roi.toFixed(2)+"%";
+  el("breakEven").textContent=feePct>=100?"—":money(breakEven,orderCur);
+  el("afterFee").textContent=money(after,orderCur);
+  window.resultText=`eBay Profit Calculator\nSelling price: ${money(sale,orderCur)}\nProduct cost: ${money(cost,orderCur)}\nShipping: ${money(ship,orderCur)}\nFee: ${money(fee,orderCur)} (${feePct}%)\nOther costs: ${money(other,orderCur)}\nNet profit: ${money(convert(profit),target)}\nProfit margin: ${margin.toFixed(2)}%\nROI: ${roi.toFixed(2)}%`;
+}
+ids.forEach(id=>el(id).addEventListener("input",calc));
+el("reset").onclick=()=>{el("sale").value=49.99;el("currency").value="USD";el("cost").value=20;el("ship").value=5;el("fee").value=13.5;el("other").value=0;el("rate").value=1;el("target").value="same";calc();};
+el("copy").onclick=async()=>{try{await navigator.clipboard.writeText(window.resultText);el("copy").textContent="Copied!";setTimeout(()=>el("copy").textContent="Copy results",1400);}catch{alert(window.resultText)}};
+calc();
+</script>
+</body>
+</html>
